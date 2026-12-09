@@ -47,7 +47,31 @@ class BulkAPIResponse extends CommonAPIResponse
         parent::__construct($httpResponse, $httpStatusCode);
         $this->setInfo();
     }
-    
+
+    /**
+     * Local patch (SDK is EOL): the stock SDK leaves responseJSON as null when the
+     * body is empty or not JSON (e.g. gateway errors, timeouts, HTML error pages),
+     * which later fatals on array_key_exists(). Fail fast with a ZCRMException instead.
+     *
+     * @throws ZCRMException
+     */
+    public function setResponseJSON()
+    {
+        parent::setResponseJSON();
+        if (!is_array($this->getResponseJSON())) {
+            $statusCode = self::getHttpStatusCode();
+            $raw = (string) $this->getResponse();
+            $exception = new ZCRMException("Invalid or empty JSON response from Zoho CRM (HTTP " . var_export($statusCode, true) . ")", (int) $statusCode);
+            $exception->setExceptionCode("INVALID_RESPONSE");
+            $exception->setExceptionDetails(array(
+                "http_status_code" => $statusCode,
+                "json_error" => json_last_error_msg(),
+                "response_excerpt" => substr($raw, 0, 1000)
+            ));
+            throw $exception;
+        }
+    }
+
     /**
      *
      * {@inheritdoc}

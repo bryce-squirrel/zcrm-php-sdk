@@ -364,7 +364,7 @@ class EntityAPIHandler extends APIHandler
         $lineItemsAsJSONArray = array();
         foreach ($lineItemsArray as $lineItem) {
             $lineItemData = array();
-            if ($lineItem->getQuantity() == null) {
+            if ($lineItem->getQuantity() === null) {
                 throw new ZCRMException("Mandatory Field 'quantity' is missing.", APIConstants::RESPONSECODE_BAD_REQUEST);
             }
             if ($lineItem->getId() != null) {

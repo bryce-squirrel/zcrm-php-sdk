@@ -19,6 +19,7 @@ use zcrmsdk\crm\exception\ZCRMException;
 use zcrmsdk\crm\setup\users\ZCRMProfile;
 use zcrmsdk\crm\setup\users\ZCRMUser;
 use zcrmsdk\crm\utility\APIConstants;
+use zcrmsdk\crm\utility\Logger;
 
 class ModuleAPIHandler extends APIHandler
 {
@@ -77,6 +78,7 @@ class ModuleAPIHandler extends APIHandler
             $responseInstance = APIRequest::getInstance($this)->getBulkAPIResponse();
             $responseJSON = $responseInstance->getResponseJSON();
             $fields = $responseJSON['fields'];
+	    Logger::debug(print_r($responseJSON, true));
             $fieldInstancesArray = array();
             foreach ($fields as $fieldObj) {
                 array_push($fieldInstancesArray, self::getZCRMField($fieldObj));
@@ -371,7 +373,7 @@ class ModuleAPIHandler extends APIHandler
         $fieldInstance = ZCRMField::getInstance($fieldDetails['api_name']);
         $fieldInstance->setSequenceNumber(isset($fieldDetails['sequence_number']) ? $fieldDetails['sequence_number'] + 0 : 0);
         $fieldInstance->setId($fieldDetails['id']);
-        $fieldInstance->setMandatory(isset($fieldDetails['required']) ? (boolean) $fieldDetails['required'] : false);
+        $fieldInstance->setMandatory(isset($fieldDetails['system_mandatory']) ? (boolean) $fieldDetails['system_mandatory'] : false);
         $fieldInstance->setDefaultValue(isset($fieldDetails['default_value']) ? $fieldDetails['default_value'] : null);
         if (array_key_exists("custom_field", $fieldDetails)) {
             $fieldInstance->setCustomField((boolean) $fieldDetails['custom_field']);

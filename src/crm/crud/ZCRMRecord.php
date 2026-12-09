@@ -250,10 +250,13 @@ class ZCRMRecord
      * Method to get the field value by api name of the field of the record
      *
      * @param String $apiName field api name
-     * @return String the field value of that field api name
+     * @return String|ZCRMRecord the field value of that field api name
      */
     public function getFieldValue($apiName)
     {
+        if (!array_key_exists($apiName, $this->fieldNameVsValue)) {
+            return "";
+        }
         return $this->fieldNameVsValue[$apiName];
     }
     

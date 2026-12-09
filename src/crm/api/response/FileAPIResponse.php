@@ -114,10 +114,13 @@ class FileAPIResponse
      */
     public function getFileName()
     {
-        $contentDisp = self::getResponseHeaders()['Content-Disposition'];
-        if($contentDisp == null)
-        {
+        $contentDisp = null;
+        if(!empty(self::getResponseHeaders()['Content-Disposition'])) {
+            $contentDisp = self::getResponseHeaders()['Content-Disposition'];
+        } else if(!empty(self::getResponseHeaders()['Content-disposition'])){
             $contentDisp = self::getResponseHeaders()['Content-disposition'];
+        } else if(!empty(self::getResponseHeaders()['content-disposition'])){
+            $contentDisp = self::getResponseHeaders()['content-disposition'];
         }
         $fileName = substr($contentDisp, strrpos($contentDisp, "'") + 1, strlen($contentDisp));
         if(strpos($fileName, "=")!== false)

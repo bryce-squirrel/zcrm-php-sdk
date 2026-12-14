@@ -3,6 +3,7 @@ namespace zcrmsdk\crm\api\response;
 
 use zcrmsdk\crm\utility\APIConstants;
 use zcrmsdk\crm\exception\APIExceptionHandler;
+use zcrmsdk\crm\exception\ZCRMException;
 
 class CommonAPIResponse
 {
@@ -102,7 +103,7 @@ class CommonAPIResponse
             $this->responseHeaders = array();
             return;
         }
-        list ($headers, $content) = explode("\r\n\r\n", $this->response, 2);
+        list ($headers, $content) = array_pad(explode("\r\n\r\n", (string) $this->response, 2), 2, "");
         $headerArray = (explode("\r\n", $headers, 50));
         $headerMap = array();
         foreach ($headerArray as $key) {
@@ -114,11 +115,27 @@ class CommonAPIResponse
         }
         $jsonResponse = json_decode($content, true);
         if ($jsonResponse == null && $this->httpStatusCode != APIConstants::RESPONSECODE_NO_CONTENT) {
-            list ($headers, $content) = explode("\r\n\r\n", $content, 2);
+            list ($headers, $content) = array_pad(explode("\r\n\r\n", (string) $content, 2), 2, "");
             $jsonResponse = json_decode($content, true);
         }
         $this->responseJSON = $jsonResponse;
         $this->responseHeaders = $headerMap;
+
+        // Local patch (SDK is EOL): a failed request (curl_exec() === false), empty body or
+        // non-JSON body (gateway errors, timeouts, HTML error pages) left responseJSON null.
+        // BulkAPIResponse then fatalled in array_key_exists(), and APIResponse silently
+        // returned no data. Fail fast with a ZCRMException instead.
+        if (!is_array($this->responseJSON)) {
+            $statusCode = $this->httpStatusCode;
+            $exception = new ZCRMException("Invalid or empty JSON response from Zoho CRM (HTTP " . var_export($statusCode, true) . ")", (int) $statusCode);
+            $exception->setExceptionCode("INVALID_RESPONSE");
+            $exception->setExceptionDetails(array(
+                "http_status_code" => $statusCode,
+                "json_error" => json_last_error_msg(),
+                "response_excerpt" => substr((string) $this->response, 0, 1000)
+            ));
+            throw $exception;
+        }
     }
     
     /**

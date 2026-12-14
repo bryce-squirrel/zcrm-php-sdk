@@ -82,7 +82,15 @@ class FileAPIResponse
             $exception->setExceptionCode("No Content");
             throw $exception;
         }
-        list ($headers, $content) = explode("\r\n\r\n", $httpResponse, 2);
+        // Local patch (SDK is EOL): a failed request (curl_exec() === false) previously fell
+        // through and returned an empty "successful" response.
+        if (!is_string($httpResponse)) {
+            $exception = new ZCRMException("File download request to Zoho CRM failed (HTTP " . var_export($httpStatusCode, true) . ")", (int) $httpStatusCode);
+            $exception->setExceptionCode("INVALID_RESPONSE");
+            $exception->setExceptionDetails(array("http_status_code" => $httpStatusCode));
+            throw $exception;
+        }
+        list ($headers, $content) = array_pad(explode("\r\n\r\n", $httpResponse, 2), 2, "");
         $headerArray = (explode("\r\n", $headers, 50));
         $headerMap = array();
         foreach ($headerArray as $key) {
@@ -94,6 +102,14 @@ class FileAPIResponse
         if (in_array($httpStatusCode, APIExceptionHandler::getFaultyResponseCodes())) {
             $content = json_decode($content, true);
             $this->responseJSON = $content;
+            if (!is_array($content)) {
+                // Local patch: error responses without a JSON body previously threw an
+                // "Unknown ZCRMException" with code 0 and no details.
+                $exception = new ZCRMException("Invalid or empty JSON error response from Zoho CRM (HTTP " . $httpStatusCode . ")", (int) $httpStatusCode);
+                $exception->setExceptionCode("INVALID_RESPONSE");
+                $exception->setExceptionDetails(array("http_status_code" => $httpStatusCode, "response_excerpt" => substr($httpResponse, 0, 1000)));
+                throw $exception;
+            }
             $exception = new ZCRMException($content['message'], $httpStatusCode);
             $exception->setExceptionCode($content['code']);
             $exception->setExceptionDetails($content['details']);
@@ -102,6 +118,13 @@ class FileAPIResponse
             $this->response = $content;
             $this->responseJSON = array();
             $this->status = APIConstants::STATUS_SUCCESS;
+        } else {
+            // Local patch: any other status (e.g. 502/503/504, or 0 on a connection failure)
+            // previously returned an empty response object with no status.
+            $exception = new ZCRMException("Unexpected response from Zoho CRM file download (HTTP " . var_export($httpStatusCode, true) . ")", (int) $httpStatusCode);
+            $exception->setExceptionCode("INVALID_RESPONSE");
+            $exception->setExceptionDetails(array("http_status_code" => $httpStatusCode, "response_excerpt" => substr($httpResponse, 0, 1000)));
+            throw $exception;
         }
         $this->responseHeaders = $headerMap;
         return $this;

@@ -162,11 +162,30 @@ class ZohoOAuthClient
         return $jsonResponse['Email'];
     }
     
+    /**
+     * Local patch (SDK is EOL): the stock SDK returned null for an empty, failed
+     * (curl_exec() === false) or non-JSON response, which callers then passed to
+     * array_key_exists() and fatalled. Fail fast with a ZohoOAuthException instead.
+     *
+     * @throws ZohoOAuthException
+     */
     public function processResponse($apiResponse)
     {
-        list ($headers, $content) = explode("\r\n\r\n", $apiResponse, 2);
+        $raw = is_string($apiResponse) ? $apiResponse : "";
+        $parts = explode("\r\n\r\n", $raw, 2);
+        $content = isset($parts[1]) ? $parts[1] : "";
+        // Skip any extra header blocks (e.g. "HTTP/1.1 100 Continue" or proxy CONNECT responses)
+        while (strncmp($content, "HTTP/", 5) === 0 && strpos($content, "\r\n\r\n") !== false) {
+            $parts = explode("\r\n\r\n", $content, 2);
+            $content = $parts[1];
+        }
         $jsonResponse = json_decode($content, true);
-        
+
+        if (!is_array($jsonResponse)) {
+            $reason = ($apiResponse === false) ? "request failed" : "invalid or empty JSON response (" . json_last_error_msg() . ")";
+            throw new ZohoOAuthException("Zoho OAuth " . $reason . " - " . substr($raw, 0, 1000));
+        }
+
         return $jsonResponse;
     }
 }
